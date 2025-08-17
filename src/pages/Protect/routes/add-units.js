@@ -1,0 +1,382 @@
+// import { useState } from "react";
+// import Papa from "papaparse";
+// import ImageUploader from "./utils/Image";
+// import ThumbnailUploader from "./utils/ThumbUploader";
+
+// export default function AddBrands() {
+//   const [mode, setMode] = useState("single");
+//   const [step, setStep] = useState(0);
+//   const [sheetLink, setSheetLink] = useState("");
+//   const [sheetData, setSheetData] = useState([]);
+//   const [sheetErrors, setSheetErrors] = useState([]);
+
+//   const [formData, setFormData] = useState({
+//     name: "",
+//     unit: "",
+//   });
+
+//   // 🔹 Helpers
+//   const sanitizeText = (text) => text ? text.toString().trim().replace(/\s+/g, " ") : "";
+//   // 🔹 CSV Validation
+//   const validateSheetData = (data) => {
+//     let errors = [];
+
+//     const validated = data.map((item, index) => {
+//       let row = {
+//         unit: sanitizeText(item.name),
+//       };
+
+//       // Validation rules
+//       if (!row.name) errors.push(`Row ${index + 1}: Missing product name`);
+
+//       if (row.sellingPrice <= row.costPrice || row.finalPrice <= row.costPrice) {
+//         errors.push(
+//           `Row ${index + 1}: Selling/Final price must be greater than cost price`
+//         );
+//       }
+
+//       return row;
+//     });
+
+//     return { validated, errors };
+//   };
+
+//   // 🔹 CSV Upload
+//   const handleSheetUpload = (e) => {
+//     const file = e.target.files[0];
+//     if (!file) return;
+
+//     Papa.parse(file, {
+//       header: true,
+//       skipEmptyLines: true,
+//       complete: function (results) {
+//         const { validated, errors } = validateSheetData(results.data);
+//         setSheetErrors(errors);
+//         setSheetData(validated);
+//       },
+//     });
+//   };
+
+//   // 🔹 Upload to DB (Mock)
+//   const uploadToDatabase = async () => {
+//     if (sheetErrors.length > 0) {
+//       alert("Fix sheet errors before uploading!");
+//       return;
+//     }
+//     if (sheetData.length === 0) {
+//       alert("No sheet data to upload");
+//       return;
+//     }
+
+//     try {
+//       alert("All sheet products inserted successfully!");
+//     } catch (err) {
+//       alert("Server error: " + err.message);
+//     }
+//   };
+
+//   // 🔹 Google Sheet Import
+//   const handleGoogleSheetImport = () => {
+//     if (!sheetLink.includes("/d/")) {
+//       alert("Invalid Google Sheet link");
+//       return;
+//     }
+
+//     const sheetId = sheetLink.split("/d/")[1]?.split("/")[0];
+//     const sheetUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv`;
+
+//     fetch(sheetUrl)
+//       .then((res) => res.text())
+//       .then((sheetText) => {
+//         Papa.parse(sheetText, {
+//           header: true,
+//           skipEmptyLines: true,
+//           complete: function (results) {
+//             const { validated, errors } = validateSheetData(results.data);
+//             setSheetErrors(errors);
+//             setSheetData(validated);
+//           },
+//         });
+//       })
+//       .catch(() =>
+//         alert("Failed to fetch Google Sheet. Make sure it is public.")
+//       );
+//   };
+
+//   // 🔹 Steps
+//   const steps = ["Basic Info", "Review"];
+
+//   // 🔹 File Validation
+//   const validateFile = (file, allowedExtensions) => {
+//     const ext = file.name.split(".").pop().toLowerCase();
+//     return allowedExtensions.includes(ext);
+//   };
+
+//   // 🔹 Slug Generator
+//   const generateSlug = (text) =>
+//     text
+//       .toString()
+//       .toLowerCase()
+//       .trim()
+//       .replace(/[\s\W-]+/g, "-")
+//       .replace(/^-+|-+$/g, "");
+
+//   // 🔹 Form Change Handler
+//   const handleChange = (e) => {
+//     let { name, value, files } = e.target;
+//     let updatedData = { ...formData };
+
+//     if (files) {
+//       if (name === "thumbnail") {
+//         if (!validateFile(files[0], ["svg", "jpeg", "jpg", "png", "webp"])) {
+//           alert("Invalid thumbnail format! Use jpg, jpeg, png, or webp.");
+//           return;
+//         }
+//         updatedData.thumbnail = files[0];
+//       } else if (name === "images") {
+//         const validImages = Array.from(files).filter((f) =>
+//           validateFile(f, ["jpg", "jpeg", "png", "webp"])
+//         );
+//         if (validImages.length !== files.length) {
+//           alert("Some images have invalid format!");
+//         }
+//         updatedData.images = [...updatedData.images, ...validImages];
+//       }
+//       setFormData(updatedData);
+//       return;
+//     }
+//     if (name === "slug")
+//       value = value.toLowerCase().replace(/[^a-z0-9-]/g, "").replace(/--+/g, "-");
+//     if (name === "name") {
+//       updatedData.name = value;
+//       updatedData.slug = generateSlug(value);
+//     } else {
+//       updatedData[name] = value;
+//     }
+
+//     setFormData(updatedData);
+//   };
+//   const handleImagesChange = (imgs) => {
+//     setFormData((prev) => ({ ...prev, images: imgs }));
+//   };
+//   const handleThumbnailChange = (file) => {
+//     setFormData((prev) => ({ ...prev, thumbnail: file }));
+//   };
+
+
+//   // 🔹 Submit Handler
+//   const handleSubmit = () => {
+//     console.log("Final Product Data:", formData);
+//     alert("Product added successfully!");
+//   };
+
+//   return (
+//     <div className="max-w-4xl mx-auto p-6 border rounded-lg shadow-md bg-white">
+//       {/* Header */}
+//       <div className="flex items-center justify-between mb-6">
+//         <h1 className="text-2xl font-bold">Add New Brand</h1>
+//         <select
+//           className="border px-3 py-2 rounded-lg"
+//           value={mode}
+//           onChange={(e) => setMode(e.target.value)}
+//         >
+//           <option value="single">Single Brand</option>
+//           <option value="csv">Bulk Add via CSV</option>
+//           <option value="google">Google Sheets Import</option>
+//           <option value="db">Database Import</option>
+//         </select>
+//       </div>
+
+//       {/* --- Modes --- */}
+//       {mode === "single" && (
+//         <>
+//           {/* Tabs */}
+//           <div className="flex border-b mb-4">
+//             {steps.map((label, index) => (
+//               <button
+//                 key={label}
+//                 onClick={() => setStep(index)}
+//                 className={`px-4 py-2 text-sm font-medium ${step === index
+//                   ? "border-b-2 border-blue-500 text-blue-600"
+//                   : "text-gray-500"
+//                   }`}
+//               >
+//                 {label}
+//               </button>
+//             ))}
+//           </div>
+//           {/* Step Content */}
+//           <div className="space-y-4">
+//             {step === 0 && (
+//               <>
+//                 <div className="space-y-2">
+//                   <input
+//                     name="name"
+//                     placeholder="Brand Name"
+//                     value={formData.name}
+//                     onChange={handleChange}
+//                     className="border w-full p-2 rounded"
+//                   />
+//                   <p className="text-xs text-gray-500"></p>
+//                 </div>
+//                 <div className="space-y-2">
+//                   <textarea
+//                     name="description"
+//                     placeholder="Brand Description"
+//                     value={formData.description}
+//                     onChange={handleChange}
+//                     className="border w-full p-2 rounded"
+//                   ></textarea>
+//                   <p className="text-xs text-gray-500"></p>
+//                 </div>
+//                 <div className="space=y-2">
+//                   <input
+//                     name="slug"
+//                     placeholder="auto generated slug"
+//                     value={formData.slug}
+//                     readOnly
+//                     className="border w-full p-2 rounded"
+//                   />
+//                   <p className="text-xs text-gray-500"></p>
+//                 </div>
+//                 <p className="text-xs text-gray-500">Logo/Images</p>
+//                 <div className="space-y-2">
+//                   <div>
+//                     <label>Brand Logo:</label>
+//                     <ThumbnailUploader onThumbnailChange={handleThumbnailChange} isMultiple={true} />
+//                   </div>
+//                   <div className="space-y-2">
+//                     <div>
+//                       <label>Brand Images:</label>
+//                       <ImageUploader onImagesChange={handleImagesChange} />
+//                     </div>
+//                     <p className="seo-titleError text-xs text-gray-500"></p>
+//                   </div>
+//                 </div>
+
+//               </>
+//             )}
+
+//             {step === 1 && (
+//               <div className="space-y-2">
+//                 <div>
+//                   <h2 className="text-lg font-semibold mb-2">Review Details</h2>
+//                   <pre className="bg-gray-100 p-4 rounded overflow-x-auto">
+//                     {JSON.stringify(formData, null, 2)}
+//                   </pre>
+//                 </div>
+//                 <p className="seo-titleError text-xs text-gray-500"></p>
+//               </div>
+//             )}
+//           </div>
+
+//           {/* Navigation */}
+//           <div className="flex justify-between mt-6">
+//             <button
+//               disabled={step === 0}
+//               onClick={() => setStep(step - 1)}
+//               className="px-4 py-2 bg-gray-300 rounded disabled:opacity-50"
+//             >
+//               Previous
+//             </button>
+//             {step < steps.length - 1 ? (
+//               <button
+//                 onClick={() => setStep(step + 1)}
+//                 className="px-4 py-2 bg-blue-500 text-white rounded"
+//               >
+//                 Next
+//               </button>
+//             ) : (
+//               <button
+//                 onClick={handleSubmit}
+//                 className="px-4 py-2 bg-green-500 text-white rounded"
+//               >
+//                 Add Product
+//               </button>
+//             )}
+//           </div>
+//         </>
+//       )}
+
+//       {mode === "csv" && (
+//         <div className="space-y-4">
+//           <input
+//             type="file"
+//             accept=".csv"
+//             onChange={handleSheetUpload}
+//             className="border px-3 py-2 rounded w-full"
+//           />
+
+//           {sheetErrors.length > 0 && (
+//             <div className="bg-red-100 text-red-700 p-3 rounded">
+//               <ul>
+//                 {sheetErrors.map((err, i) => (
+//                   <li key={i}>⚠ {err}</li>
+//                 ))}
+//               </ul>
+//             </div>
+//           )}
+
+//           {sheetData.length > 0 && (
+//             <div className="overflow-x-auto">
+//               <table className="table-auto border-collapse border border-gray-300 w-full text-left">
+//                 <thead>
+//                   <tr>
+//                     {Object.keys(sheetData[0]).map((key) => (
+//                       <th key={key} className="border px-2 py-1 bg-gray-100">
+//                         {key}
+//                       </th>
+//                     ))}
+//                   </tr>
+//                 </thead>
+//                 <tbody>
+//                   {sheetData.map((row, i) => (
+//                     <tr key={i}>
+//                       {Object.values(row).map((val, j) => (
+//                         <td key={j} className="border px-2 py-1">
+//                           {val}
+//                         </td>
+//                       ))}
+//                     </tr>
+//                   ))}
+//                 </tbody>
+//               </table>
+
+//               <button
+//                 onClick={uploadToDatabase}
+//                 className="mt-4 px-4 py-2 bg-green-500 text-white rounded"
+//               >
+//                 Upload to Database
+//               </button>
+//             </div>
+//           )}
+//         </div>
+//       )}
+
+//       {mode === "google" && (
+//         <div className="space-y-2">
+//           <input
+//             type="text"
+//             placeholder="Enter Google Sheet URL"
+//             value={sheetLink}
+//             onChange={(e) => setSheetLink(e.target.value)}
+//             className="border px-3 py-2 rounded w-full"
+//           />
+//           <button
+//             onClick={handleGoogleSheetImport}
+//             className="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded"
+//           >
+//             Import from Google Sheets
+//           </button>
+//         </div>
+//       )}
+
+//       {mode === "db" && (
+//         <div className="bg-white p-6 rounded shadow">
+//           <h2 className="text-lg font-bold mb-4">.DB Import</h2>
+//           <input type="file" accept=".db" />
+//         </div>
+//       )}
+//     </div>
+//   );
+// }
